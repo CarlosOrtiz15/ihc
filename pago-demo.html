@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Pago (Simulado) - Rojos De Colima</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <style>
+    body { background: #f6f7fb; font-family: "Poppins", system-ui, sans-serif; }
+    .card { border-radius: 12px; }
+    .card .card-body { padding: 2rem; }
+    .cc-preview { background: linear-gradient(135deg,#d32f2f,#b71c1c); color: #fff; border-radius: 8px; padding: 12px; }
+    .small-muted { font-size:.85rem; color:#6b7280; }
+  </style>
+</head>
+<body>
+  <div class="container py-5">
+    <div class="row g-4 justify-content-center">
+      <div class="col-lg-7">
+        <div class="card shadow-sm">
+          <div class="card-body">
+            <h4 class="mb-3">Simulador de pago — Información de tarjeta</h4>
+
+            <div id="alertNoOrder" class="alert alert-warning d-none">No se encontró una orden activa.</div>
+
+            <div class="row">
+              <div class="col-md-6">
+                <div id="resumenOrden" class="mb-3 small-muted"></div>
+                <div class="cc-preview mb-3">
+                  <div id="ccNamePreview">NOMBRE APELLIDO</div>
+                  <div id="ccNumberPreview" style="font-family:monospace;letter-spacing:2px;font-weight:600">•••• •••• •••• ••••</div>
+                  <div class="d-flex justify-content-between small-muted" style="opacity:.9">
+                    <div id="ccExpiryPreview">MM/AA</div>
+                    <div id="ccCvvPreview">CVV</div>
+                  </div>
+                </div>
+                <p class="small-muted">Esto es una simulación. No se procesará ningún pago real.</p>
+              </div>
+
+              <div class="col-md-6">
+                <form id="simPagoForm">
+                  <div class="mb-2">
+                    <label class="form-label">Nombre en la tarjeta</label>
+                    <input id="cardName" class="form-control" placeholder="NOMBRE COMPLETO" autocomplete="off">
+                  </div>
+
+                  <div class="mb-2">
+                    <label class="form-label">Número de tarjeta</label>
+                    <input id="cardNumber" class="form-control" placeholder="4242 4242 4242 4242" inputmode="numeric" autocomplete="off">
+                  </div>
+
+                  <div class="row gx-2">
+                    <div class="col-6 mb-2">
+                      <label class="form-label">Vencimiento (MM/AA)</label>
+                      <input id="cardExpiry" class="form-control" placeholder="MM/AA" autocomplete="off">
+                    </div>
+                    <div class="col-6 mb-2">
+                      <label class="form-label">CVV</label>
+                      <input id="cardCvv" class="form-control" placeholder="123" inputmode="numeric" autocomplete="off">
+                    </div>
+                  </div>
+
+                  <div class="d-grid gap-2 mt-3">
+                    <button id="btnSimular" class="btn btn-danger">Simular pago</button>
+                    <button id="btnCancelar" type="button" class="btn btn-outline-secondary">Cancelar</button>
+                  </div>
+                </form>
+                <p class="small-muted mt-2">Para la demo puedes escribir cualquier número (no se valida).</p>
+              </div>
+            </div>
+
+            <div id="spinnerWrap" class="text-center mt-3 d-none">
+              <div class="spinner-border text-danger" role="status"></div>
+              <div class="small-muted mt-2">Procesando pago...</div>
+            </div>
+
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+  <script>
+    const orden = JSON.parse(localStorage.getItem("ordenActual") || "null");
+    const resumenOrdenEl = document.getElementById("resumenOrden");
+    const alertNoOrder = document.getElementById("alertNoOrder");
+    const spinnerWrap = document.getElementById("spinnerWrap");
+
+    if (!orden) {
+      alertNoOrder.classList.remove("d-none");
+      resumenOrdenEl.innerHTML = "<strong>Sin orden activa.</strong>";
+    } else {
+      resumenOrdenEl.innerHTML = `
+        <div><strong>Orden:</strong> ${orden.orderId}</div>
+        <div><strong>Ruta:</strong> ${orden.origen} → ${orden.destino}</div>
+        <div><strong>Fecha:</strong> ${orden.fecha} ${orden.hora}</div>
+        <div><strong>Boletos:</strong> ${orden.cantidad} · <strong>Total:</strong> $${orden.total} MXN</div>
+      `;
+    }
+
+    const cardName = document.getElementById("cardName");
+    const cardNumber = document.getElementById("cardNumber");
+    const cardExpiry = document.getElementById("cardExpiry");
+    const cardCvv = document.getElementById("cardCvv");
+
+    const ccNamePreview = document.getElementById("ccNamePreview");
+    const ccNumberPreview = document.getElementById("ccNumberPreview");
+    const ccExpiryPreview = document.getElementById("ccExpiryPreview");
+    const ccCvvPreview = document.getElementById("ccCvvPreview");
+
+    cardName.addEventListener("input", () => ccNamePreview.textContent = cardName.value.toUpperCase() || "NOMBRE APELLIDO");
+    cardNumber.addEventListener("input", () => {
+      const v = cardNumber.value.replace(/\D/g,'').slice(0,16);
+      ccNumberPreview.textContent = v ? v.replace(/(.{4})/g,'$1 ').trim() : "•••• •••• •••• ••••";
+    });
+    cardExpiry.addEventListener("input", () => ccExpiryPreview.textContent = cardExpiry.value || "MM/AA");
+    cardCvv.addEventListener("input", () => ccCvvPreview.textContent = cardCvv.value || "CVV");
+
+    document.getElementById("simPagoForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!orden) return alert("No hay una orden activa.");
+
+      spinnerWrap.classList.remove("d-none");
+      await new Promise(res => setTimeout(res, 1400));
+
+      const boletos = JSON.parse(localStorage.getItem("boletos") || "[]");
+      for (let b of boletos) {
+        if (orden.ids && orden.ids.includes(b.id)) b.estado = "pagado";
+      }
+      localStorage.setItem("boletos", JSON.stringify(boletos));
+
+      orden.status = "pagado";
+      localStorage.setItem("ordenActual", JSON.stringify(orden));
+
+      cardName.value = cardNumber.value = cardExpiry.value = cardCvv.value = "";
+      ccNamePreview.textContent = "NOMBRE APELLIDO";
+      ccNumberPreview.textContent = "•••• •••• •••• ••••";
+      ccExpiryPreview.textContent = "MM/AA";
+      ccCvvPreview.textContent = "CVV";
+
+      spinnerWrap.classList.add("d-none");
+
+      alert("✅ Pago simulado: transacción aprobada. Serás redirigido a la página de confirmación.");
+      window.location.href = "gracias.html";
+    });
+
+    document.getElementById("btnCancelar").addEventListener("click", () => {
+      cardName.value = cardNumber.value = cardExpiry.value = cardCvv.value = "";
+      history.back();
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Boletos Reservados - Rojos de Colima</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <style>
+    body { font-family: "Poppins", sans-serif; background-color: #f5f5f5; }
+    .btn-rojo { background-color: #d32f2f; color: #fff; border: none; }
+    .btn-rojo:hover { background-color: #b71c1c; }
+    .tabla-container { background: #fff; border-radius: 10px; box-shadow: 0 4px 8px rgba(0,0,0,0.1); padding: 25px; margin-top: 40px; }
+  </style>
+</head>
+<body>
+  <div class="container mt-4">
+    <h2 class="fw-bold text-center">Boletos Reservados</h2>
+    <div class="text-end mb-3">
+      <a href="index.html" class="btn btn-rojo">← Volver a inicio</a>
+    </div>
+    <div class="tabla-container">
+      <table class="table table-striped table-hover">
+        <thead class="table-danger">
+          <tr>
+            <th>ID</th>
+            <th>Pasajero</th>
+            <th>Origen</th>
+            <th>Destino</th>
+            <th>Fecha</th>
+            <th>Hora</th>
+            <th>Precio</th>
+            <th>Acciones</th>
+          </tr>
+        </thead>
+        <tbody id="tablaBoletos"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Modal para reprogramar hora -->
+  <div class="modal fade" id="modalReprogramar" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header bg-danger text-white">
+          <h5 class="modal-title">Reprogramar Boleto</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+        </div>
+        <div class="modal-body text-center">
+          <p id="infoBoleto" class="mb-3"></p>
+          <p class="fw-bold mb-2">Selecciona una nueva hora disponible:</p>
+          <div id="horasDisponibles" class="d-flex justify-content-center gap-3 flex-wrap"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let boletos = JSON.parse(localStorage.getItem("boletos")) || [];
+    let idReprogramar = null;
+
+    function mostrarBoletos(){
+      const tabla = document.getElementById("tablaBoletos");
+      if(boletos.length === 0){
+        tabla.innerHTML = `<tr><td colspan="8" class="text-center text-muted">No hay boletos reservados.</td></tr>`;
+        return;
+      }
+
+      tabla.innerHTML = boletos.map(b => `
+        <tr>
+          <td>${b.id}</td>
+          <td>${b.pasajero}</td>
+          <td>${b.origen}</td>
+          <td>${b.destino}</td>
+          <td>${b.fecha}</td>
+          <td>${b.hora}</td>
+          <td>$${b.precio}</td>
+          <td>
+            <button class="btn btn-sm btn-warning" onclick="abrirModal(${b.id})">Reprogramar</button>
+            <button class="btn btn-sm btn-danger" onclick="cancelar(${b.id})">Cancelar</button>
+            <button class="btn btn-sm btn-success" onclick="descargar(${b.id})">Descargar</button>
+          </td>
+        </tr>
+      `).join("");
+    }
+
+    function cancelar(id){
+      boletos = boletos.filter(b => b.id !== id);
+      localStorage.setItem("boletos", JSON.stringify(boletos));
+      mostrarBoletos();
+    }
+
+    function abrirModal(id){
+      idReprogramar = id;
+      const boleto = boletos.find(b => b.id === id);
+      const opciones = ["08:00 AM","04:00 PM"].filter(h => h !== boleto.hora);
+      const contenedor = document.getElementById("horasDisponibles");
+      const info = document.getElementById("infoBoleto");
+
+      info.innerHTML = `Boleto de <strong>${boleto.pasajero}</strong><br>${boleto.origen} → ${boleto.destino} (${boleto.fecha})<br>Hora actual: <strong>${boleto.hora}</strong>`;
+      
+      contenedor.innerHTML = opciones.map(hora => `
+        <button class="btn btn-outline-danger" onclick="confirmarReprogramacion('${hora}')">${hora}</button>
+      `).join("");
+
+      const modal = new bootstrap.Modal(document.getElementById("modalReprogramar"));
+      modal.show();
+    }
+
+    function confirmarReprogramacion(nuevaHora){
+      const boleto = boletos.find(b => b.id === idReprogramar);
+      if(!boleto) return;
+
+      boleto.hora = nuevaHora;
+      localStorage.setItem("boletos", JSON.stringify(boletos));
+      mostrarBoletos();
+      bootstrap.Modal.getInstance(document.getElementById("modalReprogramar")).hide();
+      alert(`🕓 Boleto reprogramado correctamente a ${nuevaHora}`);
+    }
+
+    function descargar(id){
+      const b = boletos.find(x => x.id===id);
+      const texto = `🎟️ Rojos de Colima
+      Pasajero: ${b.pasajero}
+      Origen: ${b.origen}
+      Destino: ${b.destino}
+      Fecha: ${b.fecha}
+      Hora: ${b.hora}
+      Precio: $${b.precio}`;
+      const blob = new Blob([texto], {type:"text/plain"});
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `boleto_${b.id}.txt`;
+      a.click();
+    }
+
+    mostrarBoletos();
+  </script>
+</body>
+</html>
